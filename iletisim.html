@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Listede görmek istediğin bir öneriyi bize gönder.">
+  <title>İletişim | Perde &amp; Sayfa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">İçeriğe geç</a>
+  <header class="site-header">
+    <a class="brand" href="index.html">
+      <img src="img/logo.svg" width="36" height="36" alt="Perde &amp; Sayfa logosu: açık bir kitap">
+      <span>Perde &amp; Sayfa</span>
+    </a>
+    <nav id="site-nav" aria-label="Ana menü">
+      <a href="index.html">Ana sayfa</a>
+      <a href="katalog.html">Katalog</a>
+      <a href="favoriler.html">Favoriler</a>
+      <a href="iletisim.html" aria-current="page">İletişim</a>
+    </nav>
+    <button id="theme-toggle" class="icon-btn" type="button" aria-label="Karanlık modu aç veya kapat">◐</button>
+    <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menüyü aç veya kapat">☰</button>
+  </header>
+  <main id="main">
+    <section class="section narrow">
+      <h1>Öneri gönder</h1>
+      <p class="muted">Listede görmek istediğin bir film, kitap, dizi, belgesel veya dergi varsa yaz. Yazdıkların taslak olarak bu tarayıcıda saklanır.</p>
+      <form id="contact-form" novalidate>
+        <div class="field">
+          <label for="ad">Adın</label>
+          <input id="ad" name="ad" type="text" required minlength="2" autocomplete="name">
+          <span class="error" id="err-ad" role="alert"></span>
+        </div>
+        <div class="field">
+          <label for="eposta">E-posta</label>
+          <input id="eposta" name="eposta" type="email" required autocomplete="email">
+          <span class="error" id="err-eposta" role="alert"></span>
+        </div>
+        <div class="field">
+          <label for="tur">Öneri türü</label>
+          <select id="tur" name="tur" required><option value="">Seçin</option><option value="film">Film</option><option value="kitap">Kitap</option><option value="dizi">Dizi</option><option value="belgesel">Belgesel</option><option value="dergi">Dergi</option></select>
+          <span class="error" id="err-tur" role="alert"></span>
+        </div>
+        <div class="field">
+          <label for="mesaj">Önerin</label>
+          <textarea id="mesaj" name="mesaj" rows="5" required minlength="10"></textarea>
+          <span class="error" id="err-mesaj" role="alert"></span>
+        </div>
+        <button class="btn" type="submit">Öneriyi gönder</button>
+        <p id="form-status" class="form-status" role="status"></p>
+      </form>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <p>Perde &amp; Sayfa, CEN303 Web ve Mobil Programlama final projesi.</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Film, kitap, dizi, belgesel ve dergileri tek listede keşfet, ara ve favorilerine ekle.">
+  <title>Ana sayfa | Perde &amp; Sayfa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Literata:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">İçeriğe geç</a>
+  <header class="site-header">
+    <a class="brand" href="index.html">
+      <img src="img/logo.svg" width="36" height="36" alt="Perde &amp; Sayfa logosu: açık bir kitap">
+      <span>Perde &amp; Sayfa</span>
+    </a>
+    <nav id="site-nav" aria-label="Ana menü">
+      <a href="index.html" aria-current="page">Ana sayfa</a>
+      <a href="katalog.html">Katalog</a>
+      <a href="favoriler.html">Favoriler</a>
+      <a href="iletisim.html">İletişim</a>
+    </nav>
+    <button id="theme-toggle" class="icon-btn" type="button" aria-label="Karanlık modu aç veya kapat">◐</button>
+    <button id="menu-toggle" class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menüyü aç veya kapat">☰</button>
+  </header>
+  <main id="main">
+    <section class="hero">
+      <div>
+        <h1>Bir sonraki favorini bul</h1>
+        <p>Film, kitap, dizi, belgesel ve dergileri tek listede topla. Ara, türe göre ayır, beğendiklerini favorilerine ekle.</p>
+        <a class="btn" href="katalog.html">Kataloğa bak</a>
+      </div>
+      <img src="img/hero.svg" width="480" height="320" alt="Yan yana dizilmiş renkli kitap sırtları ve üstlerinden geçen bir film şeridi">
+    </section>
+    <section class="section">
+      <h2>En yüksek puanlılar</h2>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div id="card-grid" class="grid" data-mode="featured"></div>
+    </section>
+    <section class="section">
+      <h2>Kategoriler</h2>
+      <div class="grid">
+        <article class="note"><h3>Filmler</h3><p>Animasyon, bilim kurgu, dram ve komedi türlerinden 12 film.</p></article>
+        <article class="note"><h3>Kitaplar</h3><p>Çocuk ve genç kitaplarından klasik romanlara 20 kitap.</p></article>
+        <article class="note"><h3>Diziler</h3><p>Dramadan komediye, bilim kurgudan animasyona 12 dizi.</p></article>
+        <article class="note"><h3>Belgeseller</h3><p>Doğa, bilim, teknoloji ve spor üzerine 12 belgesel.</p></article>
+        <article class="note"><h3>Dergiler</h3><p>Dünyadan ve Türkiye'den 12 köklü dergi.</p></article>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <p>Perde &amp; Sayfa, CEN303 Web ve Mobil Programlama final projesi.</p>
+  </footer>
+</body>
+</html>

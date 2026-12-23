@@ -54,7 +54,7 @@ function setupMenu() {
 /* ===== 4. Veri çekme (fetch + async/await) ===== */
 async function loadItems() {
   const response = await fetch('data.json');
-  if (!response.ok) throw new Error('Sunucu yanıtı: ' + response.status);
+  if (!response.ok) throw new Error('Sunucu yanıtı: ' + response.status + ' (' + (response.url || 'data.json') + ')');
   return response.json();
 }
 
@@ -76,6 +76,7 @@ function showStatus(message, isError, retryFn) {
 
 /* ===== 5. Favoriler ===== */
 let favorites = new Set(readStorage(STORAGE.favoriler, []));
+let yaratanlar = {}; // yazar, yönetmen ve kurucu bilgileri (data.json)
 
 function toggleFavorite(id) {
   if (favorites.has(id)) favorites.delete(id);
@@ -89,7 +90,34 @@ function updateFavButton(button, isFav) {
   button.classList.toggle('active', isFav);
 }
 
-/* ===== 6. Kart oluşturma (createElement) ===== */
+/* ===== 6. Kapak görseli ===== */
+// Önce renkli zemin ve başlık görünür, resim yüklenince üstünü kaplar
+function kapakOlustur(item, sinif) {
+  const alan = document.createElement('div');
+  alan.className = sinif;
+  alan.style.setProperty('--h', item.renk); // zemin rengi (CSS değişkeni)
+
+  const kapakBaslik = createElementWithText('p', 'kapak-baslik', item.baslik);
+  kapakBaslik.setAttribute('aria-hidden', 'true');
+
+  const resim = document.createElement('img');
+  resim.className = 'kapak-resim';
+  resim.alt = item.baslik + ' (' + TUR_ETIKET[item.tur] + ') kapak görseli';
+  resim.loading = 'lazy'; // ekrana yaklaşınca yüklenir
+  resim.referrerPolicy = 'no-referrer';
+  resim.addEventListener('load', () => {
+    alan.classList.add('resimli');
+  });
+  resim.addEventListener('error', () => {
+    resim.remove(); // görsel açılmazsa renkli kapak kalır
+  });
+  resim.src = item.gorsel;
+
+  alan.append(kapakBaslik, resim);
+  return alan;
+}
+
+/* ===== 7. Kart oluşturma (createElement) ===== */
 function createElementWithText(tag, className, text) {
   const el = document.createElement(tag);
   if (className) el.className = className;
@@ -101,20 +129,15 @@ function createCard(item, onFavoriteChange) {
   const card = document.createElement('article');
   card.className = 'card card-' + item.tur;
 
-  const cover = document.createElement('div');
-  cover.className = 'cover';
-  cover.style.setProperty('--h', item.renk);
-  // Üst satır: tür adı ve yaş grubu rozeti
-  const ustSatir = document.createElement('div');
-  ustSatir.className = 'cover-ust';
-  ustSatir.append(
+  const cover = kapakOlustur(item, 'cover');
+
+  // Tür ve yaş grubu etiketleri görselin altında, metin alanının en üstünde durur
+  const etiketler = document.createElement('div');
+  etiketler.className = 'kart-etiketler';
+  etiketler.append(
     createElementWithText('span', 'kind', TUR_ETIKET[item.tur]),
     createElementWithText('span', 'rozet', YAS_ETIKET[item.yasGrubu])
   );
-  cover.append(ustSatir, createElementWithText('h3', '', item.baslik));
-
-  const body = document.createElement('div');
-  body.className = 'card-body';
 
   const favButton = document.createElement('button');
   favButton.type = 'button';
@@ -126,15 +149,103 @@ function createCard(item, onFavoriteChange) {
     if (onFavoriteChange) onFavoriteChange();
   });
 
+  const bilgiButonu = createElementWithText('button', 'detay-btn', 'Bilgi kartı');
+  bilgiButonu.type = 'button';
+
+  const butonlar = document.createElement('div');
+  butonlar.className = 'kart-butonlar';
+  butonlar.append(bilgiButonu, favButton);
+
+  const body = document.createElement('div');
+  body.className = 'card-body';
   body.append(
-    createElementWithText('p', '', item.yapimci),
+    etiketler,
+    createElementWithText('h3', '', item.baslik),
+    createElementWithText('p', 'muted', item.yapimci),
     createElementWithText('p', 'muted', item.yil + ', ' + item.tur2),
     createElementWithText('p', 'rating', 'Puan: ' + item.puan.toFixed(1)),
-    createElementWithText('p', '', item.aciklama),
-    favButton
+    butonlar
   );
   card.append(cover, body);
+
+  // Karta tıklayınca bilgi kartı açılır (favori düğmesi hariç)
+  card.addEventListener('click', (event) => {
+    if (event.target.closest('.fav-btn')) return;
+    bilgiKartiAc(item);
+  });
   return card;
+}
+
+/* ===== 8. Bilgi kartı (dialog) ===== */
+const ROL_ETIKET = { dizi: 'Yaratıcı', film: 'Yönetmen', belgesel: 'Hazırlayan', kitap: 'Yazar', dergi: 'Kurucu' };
+const KATEGORI_ETIKET = { perde: 'Perde', sayfa: 'Sayfa' };
+
+function kunyeSatiriEkle(liste, etiket, deger) {
+  liste.append(createElementWithText('dt', '', etiket), createElementWithText('dd', '', deger));
+}
+
+function bolumOlustur(baslik, metin) {
+  const bolum = document.createElement('div');
+  bolum.className = 'detay-bolum';
+  bolum.append(createElementWithText('h3', '', baslik), createElementWithText('p', '', metin));
+  return bolum;
+}
+
+function bilgiKartiAc(item) {
+  const kutu = document.getElementById('detay-kutusu');
+  const icerik = document.getElementById('detay-icerik');
+  if (!kutu) return;
+  icerik.replaceChildren();
+
+  const bilgi = document.createElement('div');
+  bilgi.className = 'detay-bilgi';
+
+  const etiketler = document.createElement('div');
+  etiketler.className = 'etiketler';
+  etiketler.append(
+    createElementWithText('span', 'etiket', KATEGORI_ETIKET[KATEGORI[item.tur]]),
+    createElementWithText('span', 'etiket', TUR_ETIKET[item.tur]),
+    createElementWithText('span', 'etiket', YAS_ETIKET[item.yasGrubu])
+  );
+  const baslik = createElementWithText('h2', '', item.baslik);
+  baslik.id = 'detay-baslik';
+
+  // Künye: yaratıcı, yıl, tür, puan
+  const kunye = document.createElement('dl');
+  kunyeSatiriEkle(kunye, ROL_ETIKET[item.tur], item.yapimci);
+  kunyeSatiriEkle(kunye, 'Yıl', String(item.yil));
+  kunyeSatiriEkle(kunye, 'Tür', item.tur2);
+  kunyeSatiriEkle(kunye, 'Puan', item.puan.toFixed(1) + ' / 10');
+
+  bilgi.append(etiketler, baslik, kunye, bolumOlustur('Özet', item.aciklama));
+  if (item.detay) {
+    bilgi.append(bolumOlustur('Biliyor muydunuz?', item.detay));
+  }
+  if (yaratanlar[item.yaratici]) {
+    bilgi.append(bolumOlustur(item.yaratici + ' hakkında', yaratanlar[item.yaratici]));
+  }
+  if (item.wiki) {
+    const baglanti = createElementWithText('a', 'wiki-link', "Wikipedia'da oku");
+    baglanti.href = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(item.wiki.replace(/ /g, '_'));
+    baglanti.target = '_blank';
+    baglanti.rel = 'noopener';
+    bilgi.append(baglanti);
+  }
+
+  icerik.append(kapakOlustur(item, 'detay-kapak'), bilgi);
+  kutu.showModal();
+}
+
+function setupDetayKutusu() {
+  const kutu = document.getElementById('detay-kutusu');
+  if (!kutu) return; // bu sayfada bilgi kartı yok
+  document.getElementById('detay-kapat').addEventListener('click', () => {
+    kutu.close();
+  });
+  // Kutunun dışındaki koyu alana tıklayınca kapat
+  kutu.addEventListener('click', (event) => {
+    if (event.target === kutu) kutu.close();
+  });
 }
 
 function renderCards(items, onFavoriteChange, grid) {
@@ -142,7 +253,7 @@ function renderCards(items, onFavoriteChange, grid) {
   grid.replaceChildren(...items.map((item) => createCard(item, onFavoriteChange)));
 }
 
-/* ===== 7. Sayfa başlatıcıları ===== */
+/* ===== 9. Sayfa başlatıcıları ===== */
 function normalize(text) {
   return text.toLocaleLowerCase('tr');
 }
@@ -152,162 +263,60 @@ const KATEGORI = { dizi: 'perde', film: 'perde', belgesel: 'perde', kitap: 'sayf
 // Katalogda türlerin gösterilme sırası
 const TUR_SIRASI = ['dizi', 'film', 'belgesel', 'kitap', 'dergi'];
 
-// Açılır listeye seçenek ekler
-function secenekEkle(select, deger, yazi) {
-  const secenek = document.createElement('option');
-  secenek.value = deger;
-  secenek.textContent = yazi;
-  select.append(secenek);
-}
-
-// Seçili kategorideki türleri sırayla döndürür ('tumu' ise hepsi)
-function kategorideTurleriBul(kategori) {
-  const liste = [];
-  TUR_SIRASI.forEach((tur) => {
-    if (kategori === 'tumu' || KATEGORI[tur] === kategori) {
-      liste.push(tur);
-    }
+// Buton grubunda yalnızca tıklanan butonu seçili gösterir
+function butonuSec(butonlar, secilen) {
+  butonlar.forEach((buton) => {
+    buton.classList.toggle('active', buton === secilen);
+    buton.setAttribute('aria-pressed', String(buton === secilen));
   });
-  return liste;
 }
 
 function setupCatalog(items) {
   const kategoriButonlari = document.querySelectorAll('.kategori-btn');
   const yasButonlari = document.querySelectorAll('.yas-btn');
   const searchInput = document.getElementById('search');
-  const typeSelect = document.getElementById('filter-type'); // alt tür: dizi, film...
-  const genreSelect = document.getElementById('filter-genre'); // tür (konu): dram, doğa...
-  const counter = document.getElementById('result-count');
-  const empty = document.getElementById('empty');
-  let secilenKategori = 'tumu';
+  let secilenKategori = 'tumu'; // tumu, perde veya sayfa
   let secilenYas = 'tumu'; // tumu, cocuk, genc veya yetiskin
 
-  // Alt tür listesini seçili kategoriye göre doldurur
-  function altTurleriDoldur() {
-    const eskiSecim = typeSelect.value;
-    const turler = kategorideTurleriBul(secilenKategori);
-    typeSelect.replaceChildren();
-    secenekEkle(typeSelect, 'hepsi', 'Tümü');
-    turler.forEach((tur) => {
-      secenekEkle(typeSelect, tur, TUR_ETIKET[tur]);
-    });
-    // Eski seçim yeni listede yoksa Tümü'ne dön
-    if (turler.includes(eskiSecim)) {
-      typeSelect.value = eskiSecim;
-    } else {
-      typeSelect.value = 'hepsi';
-    }
-  }
-
-  // Tür (konu) listesini, kategori + alt tür + yaş grubundaki kayıtlarda geçen türlerle doldurur
-  function konulariDoldur() {
-    const eskiSecim = genreSelect.value;
-    let turler;
-    if (typeSelect.value === 'hepsi') {
-      turler = kategorideTurleriBul(secilenKategori);
-    } else {
-      turler = [typeSelect.value];
-    }
-    const konular = [];
-    items.forEach((item) => {
-      const yasUygun = secilenYas === 'tumu' || item.yasGrubu === secilenYas;
-      if (turler.includes(item.tur) && yasUygun && !konular.includes(item.tur2)) {
-        konular.push(item.tur2);
-      }
-    });
-    konular.sort();
-    genreSelect.replaceChildren();
-    secenekEkle(genreSelect, 'hepsi', 'Tüm türler');
-    konular.forEach((konu) => {
-      secenekEkle(genreSelect, konu, konu);
-    });
-    if (konular.includes(eskiSecim)) {
-      genreSelect.value = eskiSecim;
-    } else {
-      genreSelect.value = 'hepsi';
-    }
-  }
-
-  // Beş filtreyi (kategori, alt tür, yaş grubu, tür, arama) birlikte uygular ve her türü kendi bölümünde gösterir
+  // Kategori, yaş grubu ve aramayı birlikte uygular
   function filtrele() {
     const aranan = normalize(searchInput.value.trim());
-    const kategoriTurleri = kategorideTurleriBul(secilenKategori);
-    let toplam = 0;
+    const sonuclar = items.filter((item) => {
+      const kategoriUygun = secilenKategori === 'tumu' || KATEGORI[item.tur] === secilenKategori;
+      const yasUygun = secilenYas === 'tumu' || item.yasGrubu === secilenYas;
+      const aramaUygun = normalize(item.baslik + ' ' + item.yapimci + ' ' + item.tur2).includes(aranan);
+      return kategoriUygun && yasUygun && aramaUygun;
+    });
+    sonuclar.sort((a, b) => b.puan - a.puan); // yüksek puanlılar önce
 
+    // Her türü kendi bölümünde göster, boş bölümü gizle
     TUR_SIRASI.forEach((tur) => {
-      const bolum = document.getElementById('bolum-' + tur);
-      const sayiYazisi = document.getElementById('sayi-' + tur);
-      const grid = document.getElementById('grid-' + tur);
-      const sonuclar = [];
-
-      // Bu tür seçili kategoride ve seçili alt türde mi?
-      let turGorunsun = kategoriTurleri.includes(tur);
-      if (typeSelect.value !== 'hepsi' && typeSelect.value !== tur) {
-        turGorunsun = false;
-      }
-
-      if (turGorunsun) {
-        items.forEach((item) => {
-          if (item.tur !== tur) return;
-          const konuUygun = genreSelect.value === 'hepsi' || item.tur2 === genreSelect.value;
-          const aramaUygun = normalize(item.baslik + ' ' + item.yapimci).includes(aranan);
-          const yasUygun = secilenYas === 'tumu' || item.yasGrubu === secilenYas;
-          if (konuUygun && aramaUygun && yasUygun) {
-            sonuclar.push(item);
-          }
-        });
-      }
-
-      // Her tür kendi içinde puana göre yüksekten düşüğe sıralanır
-      sonuclar.sort((a, b) => b.puan - a.puan);
-      renderCards(sonuclar, null, grid);
-      sayiYazisi.textContent = sonuclar.length + ' kayıt';
-      bolum.hidden = sonuclar.length === 0; // kayıt yoksa bölüm gizlenir
-      toplam = toplam + sonuclar.length;
+      const turSonuclari = sonuclar.filter((item) => item.tur === tur);
+      renderCards(turSonuclari, null, document.getElementById('grid-' + tur));
+      document.getElementById('sayi-' + tur).textContent = turSonuclari.length + ' kayıt';
+      document.getElementById('bolum-' + tur).hidden = turSonuclari.length === 0;
     });
 
-    counter.textContent = toplam + ' sonuç';
-    empty.hidden = toplam > 0;
+    document.getElementById('result-count').textContent = sonuclar.length + ' sonuç';
+    document.getElementById('empty').hidden = sonuclar.length > 0;
   }
 
-  // Kategori butonları: seçileni classList ile belirgin yap
   kategoriButonlari.forEach((buton) => {
     buton.addEventListener('click', () => {
       secilenKategori = buton.dataset.kategori;
-      kategoriButonlari.forEach((diger) => {
-        const secili = diger === buton;
-        diger.classList.toggle('active', secili);
-        diger.setAttribute('aria-pressed', String(secili));
-      });
-      altTurleriDoldur();
-      konulariDoldur();
+      butonuSec(kategoriButonlari, buton);
       filtrele();
     });
   });
-
-  // Yaş grubu butonları: seçileni classList ile belirgin yap
   yasButonlari.forEach((buton) => {
     buton.addEventListener('click', () => {
       secilenYas = buton.dataset.yas;
-      yasButonlari.forEach((diger) => {
-        const secili = diger === buton;
-        diger.classList.toggle('active', secili);
-        diger.setAttribute('aria-pressed', String(secili));
-      });
-      konulariDoldur(); // tür listesi yeni yaş grubuna göre daralır
+      butonuSec(yasButonlari, buton);
       filtrele();
     });
   });
-
-  typeSelect.addEventListener('change', () => {
-    konulariDoldur();
-    filtrele();
-  });
-  genreSelect.addEventListener('change', filtrele);
   searchInput.addEventListener('input', filtrele);
 
-  altTurleriDoldur();
-  konulariDoldur();
   filtrele();
 }
 
@@ -321,45 +330,35 @@ function setupFavorites(items) {
   render();
 }
 
+// Giriş bölümü: rastgele üç kapak ve "Bana bir öneri ver" düğmesi
+function rastgeleSec(items) {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+function setupHero(items) {
+  const alan = document.getElementById('hero-kapaklar');
+  const button = document.getElementById('rastgele');
+
+  // Dizi, film ve kitaplardan birer tane seç
+  const secilenler = ['dizi', 'film', 'kitap'].map((tur) => rastgeleSec(items.filter((item) => item.tur === tur)));
+  alan.replaceChildren(...secilenler.map((item) => {
+    const kapak = document.createElement('button');
+    kapak.type = 'button';
+    kapak.className = 'hero-kapak';
+    kapak.setAttribute('aria-label', item.baslik + ' bilgi kartını aç');
+    kapak.append(kapakOlustur(item, 'cover'));
+    kapak.addEventListener('click', () => bilgiKartiAc(item));
+    return kapak;
+  }));
+
+  button.disabled = false;
+  button.addEventListener('click', () => bilgiKartiAc(rastgeleSec(items)));
+}
+
+// En yüksek puanlı 10 kayıt
 function setupFeatured(items) {
-  const KART_SAYISI = 8;
-  const secilenler = [];
-
-  // 1) Her türün en yüksek puanlı kaydı
-  TUR_SIRASI.forEach((tur) => {
-    let enIyi = null;
-    items.forEach((item) => {
-      if (item.tur === tur && (enIyi === null || item.puan > enIyi.puan)) {
-        enIyi = item;
-      }
-    });
-    if (enIyi !== null) {
-      secilenler.push(enIyi);
-    }
-  });
-
-  // 2) Kalan kayıtlar arasından en yüksek puanlılarla 8'e tamamla
-  const kalanlar = [];
-  items.forEach((item) => {
-    if (!secilenler.includes(item)) {
-      kalanlar.push(item);
-    }
-  });
-  kalanlar.sort((a, b) => b.puan - a.puan);
-  let sira = 0;
-  while (secilenler.length < KART_SAYISI && sira < kalanlar.length) {
-    secilenler.push(kalanlar[sira]);
-    sira = sira + 1;
-  }
-
-  // 3) Tür sırasına göre diz; aynı türde puanı yüksek olan önce gelsin
-  secilenler.sort((a, b) => {
-    if (a.tur !== b.tur) {
-      return TUR_SIRASI.indexOf(a.tur) - TUR_SIRASI.indexOf(b.tur);
-    }
-    return b.puan - a.puan;
-  });
-  renderCards(secilenler);
+  const sirali = [...items].sort((a, b) => b.puan - a.puan);
+  renderCards(sirali.slice(0, 10));
 }
 
 async function initDataPage() {
@@ -367,18 +366,23 @@ async function initDataPage() {
   if (!grid) return; // bu sayfada kart listesi yok
   showStatus('Yükleniyor…', false);
   try {
-    const items = await loadItems();
+    const veri = await loadItems();
+    yaratanlar = veri.yaratanlar;
+    const items = veri.kayitlar;
     showStatus('', false);
     const mode = grid.dataset.mode;
     if (mode === 'catalog') setupCatalog(items);
     else if (mode === 'favorites') setupFavorites(items);
-    else setupFeatured(items);
+    else {
+      setupHero(items);
+      setupFeatured(items);
+    }
   } catch (err) {
     showStatus('Veriler yüklenemedi: ' + err.message, true, initDataPage);
   }
 }
 
-/* ===== 8. İletişim formu ===== */
+/* ===== 10. İletişim formu ===== */
 const FIELD_RULES = {
   ad: (v) => (v.trim().length < 2 ? 'Adın en az 2 karakter olmalı.' : ''),
   eposta: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? '' : 'Geçerli bir e-posta adresi gir.'),
@@ -431,10 +435,11 @@ function setupContactForm() {
   });
 }
 
-/* ===== 9. Başlat ===== */
+/* ===== 11. Başlat ===== */
 document.addEventListener('DOMContentLoaded', () => {
   setupTheme();
   setupMenu();
   setupContactForm();
+  setupDetayKutusu();
   initDataPage();
 });
